@@ -5,8 +5,8 @@ load_dotenv()
 
 
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-JINA_API_KEY = os.getenv("JINA_API_KEY")
+GROQ_API_KEY =  os.getenv("GROQ_API_KEY") or st.secrets.get("GROQ_API_KEY")
+JINA_API_KEY =  os.getenv("JIN_API_KEY") or st.secrets.get("JINA_API_KEY")
 
 
 ## DEFINE PATH - DATA / VECTOR STORE 

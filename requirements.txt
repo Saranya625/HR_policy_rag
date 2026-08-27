@@ -1,5 +1,9 @@
 python-dotenv
 
+#app 
+streamlit
+
+
 # framework / technology for ai agents
 langchain 
 langchain-core 
