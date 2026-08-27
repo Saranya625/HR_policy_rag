@@ -85,48 +85,7 @@ def render_assistant_page():
             user_query
         )
 
-    # ========================================================
-    # ACTION BUTTONS
-    # ========================================================
-
-    if st.session_state.messages:
-
-        st.markdown(
-            "<div style='height: 12px'></div>",
-            unsafe_allow_html=True,
-        )
-
-        col1, col2, col3 = st.columns(
-            [1, 1, 1],
-            gap="small",
-        )
-
-        with col2:
-
-            if st.button(
-                "Clear Chat",
-                key="clear_chat",
-                use_container_width=True,
-            ):
-
-                st.session_state.messages = []
-
-                st.rerun()
-
-        with col3:
-
-            if st.button(
-                "View Overview",
-                key="view_overview",
-                use_container_width=True,
-            ):
-
-                st.session_state.current_page = (
-                    "overview"
-                )
-
-                st.rerun()
-
+    
 
 # ============================================================
 # PROCESS QUERY
