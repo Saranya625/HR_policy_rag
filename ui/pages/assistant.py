@@ -1,185 +1,83 @@
-"""AI Assistant chat page."""
+"""Policy assistant chat page."""
 
 import streamlit as st
 
-from ui.components.layout import page_header
-
 from ui.components.chat import (
-    render_suggested_prompts,
+    render_chat_message,
     render_conversation,
     render_stream,
+    render_suggested_prompts,
 )
+from ui.components.layout import icon, page_header
+from utils.formatters import safe_html
+from utils.session import get_document_info
 
-from src.pipeline import ask_stream
+
+@st.cache_resource(show_spinner=False)
+def _load_default_agent():
+    from src.pipeline import build_hr_assistant
+
+    return build_hr_assistant()
 
 
 def render_assistant_page():
-    """Render the AI assistant chat interface."""
-
-    # ========================================================
-    # HEADER
-    # ========================================================
-
-    page_header(
-        "Assistant",
-        "Ask questions about your HR policies and get instant answers",
-    )
-
-    # ========================================================
-    # INITIALIZE CHAT STATE
-    # ========================================================
-
-    if "messages" not in st.session_state:
-        st.session_state.messages = []
-
-    # ========================================================
-    # SUGGESTED PROMPTS
-    # ========================================================
-
-    if not st.session_state.messages:
-
-        suggested_prompts = [
-            "What is the work from home policy?",
-            "How many vacation days do employees get?",
-            "What is the notice period for resignation?",
-            "Explain the health insurance benefits",
-        ]
-
-        selected_prompt = render_suggested_prompts(
-            suggested_prompts
-        )
-
-        # ----------------------------------------------------
-        # User selected a suggested prompt
-        # ----------------------------------------------------
-
-        if selected_prompt:
-
-            _process_query(
-                selected_prompt
+    with st.container(key="assistant_header"):
+        heading, source = st.columns([2, 1], gap="small", vertical_alignment="bottom")
+        with heading:
+            page_header("Assistant", "Ask a question about the active HR policy.")
+        with source:
+            document_name = safe_html(get_document_info()["name"])
+            st.html(
+                f"""
+                <div class="chat-source">
+                    {icon("description")}
+                    <div><span>Active policy</span><strong>{document_name}</strong></div>
+                </div>
+                """
             )
 
-            st.rerun()
+    conversation = st.container(key="assistant_body")
+    typed_question = st.chat_input("Ask about your HR policy…", key="policy_question")
+    suggested_question = st.session_state.pop("suggested_question", "")
+    question = (typed_question or suggested_question).strip()
 
-    # ========================================================
-    # CONVERSATION HISTORY
-    # ========================================================
-
-    if st.session_state.messages:
-
-        render_conversation(
-            st.session_state.messages
-        )
-
-    # ========================================================
-    # CHAT INPUT
-    # ========================================================
-
-    user_query = st.chat_input(
-        "Ask a question about your HR policies..."
-    )
-
-    if user_query:
-
-        _process_query(
-            user_query
-        )
-
-    
-
-# ============================================================
-# PROCESS QUERY
-# ============================================================
-
-def _process_query(query: str):
-    """Process a user query with streaming."""
-
-    # ========================================================
-    # DISPLAY USER MESSAGE
-    # ========================================================
-
-    with st.chat_message("user"):
-        st.markdown(query)
-
-    # ========================================================
-    # STORE USER MESSAGE
-    # ========================================================
-
-    st.session_state.messages.append(
-        {
-            "role": "user",
-            "content": query,
-        }
-    )
-
-    # ========================================================
-    # THINKING INDICATOR
-    # ========================================================
-
-    thinking = st.empty()
-
-    thinking.markdown(
-        """
-        <div style="
-            max-width: 720px;
-            margin: 0 auto;
-            padding: 8px 0;
-            color: var(--text-secondary);
-            font-size: 14px;
-        ">
-            <span style="font-size: 9px;">●</span>
-            <span style="margin-left: 6px;">Thinking...</span>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    try:
-
-        # ====================================================
-        # CREATE STREAM
-        # ====================================================
-
-        stream = ask_stream(
-            st.session_state.agent,
-            query,
-        )
-
-        # ====================================================
-        # ASSISTANT RESPONSE
-        # ====================================================
+    with conversation:
+        messages = st.session_state.messages
+        render_conversation(messages)
+        if question:
+            _process_query(question)
+        elif not messages:
+            render_suggested_prompts()
 
 
-        answer = render_stream(
-                stream,
-                thinking=thinking,
-            )
+def _process_query(question: str):
+    messages = st.session_state.messages
+    messages.append({"role": "user", "content": question})
+    render_chat_message("user", question)
 
-        # ====================================================
-        # STORE ASSISTANT MESSAGE
-        # ====================================================
+    with st.chat_message("assistant"):
+        response = st.empty()
+        response.html('<p class="chat-thinking" role="status">Searching the policy…</p>')
 
-        st.session_state.messages.append(
-            {
-                "role": "assistant",
-                "content": answer,
-            }
-        )
+        try:
+            from src.pipeline import ask_stream
 
-    except Exception as e:
+            if st.session_state.agent is None:
+                st.session_state.agent = _load_default_agent()
+            answer = render_stream(ask_stream(st.session_state.agent, question), response)
+        except Exception as error:
+            answer = f"Could not answer this question. {error}"
+            failed = True
+        else:
+            failed = not answer.strip()
+            if failed:
+                answer = "The assistant returned an empty reply. Try asking again."
 
-        thinking.empty()
+        if failed:
+            response.error(answer)
 
-        error_message = (
-            f"An error occurred: {str(e)}"
-        )
+    messages.append({"role": "assistant", "content": answer, "error": failed})
 
-        with st.chat_message("assistant"):
-            st.error(error_message)
 
-        st.session_state.messages.append(
-            {
-                "role": "assistant",
-                "content": error_message,
-            }
-        )
+if __name__ == "__main__":
+    render_assistant_page()

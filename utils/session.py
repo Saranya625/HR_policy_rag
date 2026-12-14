@@ -50,7 +50,7 @@ def reset_document_state() -> None:
     st.session_state.active_doc_name = "Default HR Policy"
     st.session_state.is_custom_doc = False
     st.session_state.active_chunk_count = None
-    st.session_state.last_uploaded_name = None
+    st.session_state.pop("last_uploaded_file_id", None)
 
 
 def get_document_info() -> dict:
@@ -61,9 +61,9 @@ def get_document_info() -> dict:
         Dictionary with document metadata
     """
     return {
-        "name": st.session_state.get("active_doc_name", "Unknown"),
+        "name": st.session_state.get("active_doc_name", "Default HR Policy"),
         "is_custom": st.session_state.get("is_custom_doc", False),
-        "chunks": st.session_state.get("active_chunk_count", 0),
+        "chunks": st.session_state.get("active_chunk_count"),
     }
 
 
